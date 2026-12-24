@@ -1,0 +1,294 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Users - Tài khoản, vai trò và hồ sơ
+model User {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String   @unique
+  phone        String   @unique
+  passwordHash String
+  address      String?
+  role         String   @default("CUSTOMER") // CUSTOMER | ADMIN
+  status       String   @default("ACTIVE")   // ACTIVE | LOCKED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions              Session[]
+  cart                  Cart?
+  orders                Order[]
+  promotionUsages       PromotionUsage[]
+  statusHistories       OrderStatusHistory[]
+  returnRequests        ReturnRequest[]      @relation("CustomerReturns")
+  processedReturns      ReturnRequest[]      @relation("AdminProcessedReturns")
+
+  @@map("Users")
+}
+
+// Technical table - Phiên đăng nhập (hỗ trợ BR-AUTH-09, BR-AUTH-12)
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("Sessions")
+}
+
+// 2. Categories - Danh mục sản phẩm
+model Category {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  normalizedName String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  products Product[]
+
+  @@map("Categories")
+}
+
+// 3. Products - Thông tin sản phẩm
+model Product {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  normalizedName String
+  categoryId     String
+  description    String?
+  price          Int
+  imageUrl       String
+  status         String   @default("ACTIVE") // ACTIVE | DISCONTINUED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  category   Category         @relation(fields: [categoryId], references: [id])
+  variants   ProductVariant[]
+  orderItems OrderItem[]
+
+  @@unique([categoryId, normalizedName])
+  @@index([categoryId])
+  @@index([status])
+  @@map("Products")
+}
+
+// 4. ProductVariants - Màu, size, tồn kho
+model ProductVariant {
+  id        String   @id @default(cuid())
+  sku       String   @unique
+  productId String
+  color     String
+  size      Int
+  stock     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([productId, color, size])
+  @@index([productId])
+  @@map("ProductVariants")
+}
+
+// 5. Carts - Giỏ hàng
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+
+  @@map("Carts")
+}
+
+// 6. CartItems - Chi tiết giỏ hàng
+model CartItem {
+  id            String   @id @default(cuid())
+  cartId        String
+  variantId     String
+  quantity      Int
+  priceSnapshot Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@unique([cartId, variantId])
+  @@index([cartId])
+  @@index([variantId])
+  @@map("CartItems")
+}
+
+// 7. Promotions - Mã giảm giá
+model Promotion {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  discountPercent Int
+  minOrderValue   Int
+  startDate       String   // YYYY-MM-DD (UTC+7)
+  endDate         String   // YYYY-MM-DD (UTC+7)
+  maxUsage        Int
+  usedCount       Int      @default(0)
+  status          String   @default("ACTIVE") // ACTIVE | DISABLED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  usages PromotionUsage[]
+  orders Order[]
+
+  @@map("Promotions")
+}
+
+// 8. PromotionUsages - Lịch sử sử dụng và hoàn lượt mã
+model PromotionUsage {
+  id          String    @id @default(cuid())
+  promotionId String
+  userId      String
+  orderId     String    @unique
+  status      String    @default("USED") // USED | REFUNDED
+  usedAt      DateTime  @default(now())
+  refundedAt  DateTime?
+
+  promotion Promotion @relation(fields: [promotionId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+  order     Order     @relation(fields: [orderId], references: [id])
+
+  @@index([promotionId, userId])
+  @@map("PromotionUsages")
+}
+
+// 9. Orders - Thông tin đơn hàng
+model Order {
+  id               String    @id @default(cuid())
+  orderCode        String    @unique
+  userId           String
+  idempotencyKey   String?   @unique
+  recipientName    String
+  recipientPhone   String
+  recipientAddress String
+  note             String?
+  subtotal         Int
+  discountAmount   Int       @default(0)
+  totalAmount      Int
+  promotionId      String?
+  couponCode       String?
+  couponPercent    Int?
+  paymentMethod    String    // COD | QR
+  status           String    @default("PENDING") // PENDING | CONFIRMED | SHIPPING | DELIVERED | CANCELLED | RETURNED
+  deliveredAt      DateTime?
+  deliveredDateVN  String?   // YYYY-MM-DD (UTC+7)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user            User                 @relation(fields: [userId], references: [id])
+  promotion       Promotion?           @relation(fields: [promotionId], references: [id])
+  items           OrderItem[]
+  statusHistories OrderStatusHistory[]
+  payment         Payment?
+  promotionUsage  PromotionUsage?
+  returnRequest   ReturnRequest?
+
+  @@index([userId])
+  @@index([status])
+  @@index([deliveredDateVN])
+  @@map("Orders")
+}
+
+// 10. OrderItems - Chi tiết đơn hàng
+model OrderItem {
+  id           String @id @default(cuid())
+  orderId      String
+  productId    String
+  variantId    String
+  productName  String
+  productImage String
+  color        String
+  size         Int
+  unitPrice    Int
+  quantity     Int
+  lineTotal    Int
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product        @relation(fields: [productId], references: [id])
+  variant ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("OrderItems")
+}
+
+// 11. OrderStatusHistories - Lịch sử trạng thái đơn
+model OrderStatusHistory {
+  id            String   @id @default(cuid())
+  orderId       String
+  fromStatus    String?
+  toStatus      String
+  changedById   String
+  changedByRole String
+  changedByName String
+  note          String?
+  createdAt     DateTime @default(now())
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy User  @relation(fields: [changedById], references: [id])
+
+  @@index([orderId])
+  @@map("OrderStatusHistories")
+}
+
+// 12. Payments - Thông tin thanh toán
+model Payment {
+  id         String    @id @default(cuid())
+  orderId    String    @unique
+  method     String    // COD | QR
+  amount     Int
+  status     String    // UNPAID | PAID | CANCELLED | REFUNDED
+  paidAt     DateTime?
+  refundedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("Payments")
+}
+
+// 13. ReturnRequests - Yêu cầu trả hàng
+model ReturnRequest {
+  id              String    @id @default(cuid())
+  requestCode     String    @unique
+  orderId         String    @unique
+  userId          String
+  reason          String
+  status          String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  rejectReason    String?
+  requestedAt     DateTime  @default(now())
+  requestedDateVN String    // YYYY-MM-DD (UTC+7)
+  processedAt     DateTime?
+  processedById   String?
+
+  order       Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user        User  @relation("CustomerReturns", fields: [userId], references: [id])
+  processedBy User? @relation("AdminProcessedReturns", fields: [processedById], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("ReturnRequests")
+}

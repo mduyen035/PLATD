@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #faf8f5;
+    color: #26150b;
+    font-feature-settings: "kern" 1, "liga" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-chocolate px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-chocolate-dark disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-chocolate/25 bg-white px-5 py-2.5 text-sm font-medium text-chocolate transition-colors hover:border-chocolate hover:bg-ivory-warm disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .input-luxury {
+    @apply w-full rounded-lg border border-chocolate/20 bg-white px-3.5 py-2.5 text-sm text-chocolate-dark placeholder:text-chocolate/40 focus:border-chocolate focus:outline-none focus:ring-1 focus:ring-chocolate/30 disabled:bg-ivory-warm disabled:text-chocolate/60;
+  }
+
+  .card-luxury {
+    @apply rounded-xl border border-chocolate/10 bg-white shadow-[0_2px_12px_rgba(38,21,11,0.04)];
+  }
+}
