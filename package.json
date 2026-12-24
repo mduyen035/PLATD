@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
+    "postinstall": "prisma generate",
     "db:push": "prisma db push --skip-generate",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma db push --force-reset --skip-generate && tsx prisma/seed.ts",
@@ -14,6 +15,7 @@
   },
   "dependencies": {
     "@prisma/client": "^6.5.0",
+    "@vercel/blob": "^3.0.1",
     "bcryptjs": "^3.0.2",
     "lucide-react": "^0.475.0",
     "next": "^15.2.4",

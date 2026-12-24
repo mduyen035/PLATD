@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { put } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 
@@ -42,13 +43,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const filename = `product-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
+
+    // Trên Vercel (có BLOB_READ_WRITE_TOKEN): lưu vào Vercel Blob (public)
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const blob = await put(`uploads/${filename}`, file, {
+        access: "public",
+      });
+      return NextResponse.json({
+        message: "Tải ảnh lên thành công.",
+        imageUrl: blob.url,
+      });
+    }
+
+    // Môi trường local: lưu vào public/images/uploads/
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
     const uploadsDir = path.join(process.cwd(), "public", "images", "uploads");
     await fs.mkdir(uploadsDir, { recursive: true });
 
-    const filename = `product-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
     await fs.writeFile(path.join(uploadsDir, filename), buffer);
 
     return NextResponse.json({

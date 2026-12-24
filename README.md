@@ -6,7 +6,8 @@ Website thương mại điện tử kinh doanh giày dép thời trang cao cấp
 
 - **Frontend & Backend:** Next.js 15 (App Router), React 19, TypeScript
 - **Giao diện:** Tailwind CSS (phong cách *Quiet Luxury & Modern Elegance* với bảng màu Dark Chocolate, Champagne, Ivory; Responsive 390×844 & 1366×768)
-- **Cơ sở dữ liệu:** SQLite + Prisma ORM (`prisma/dev.db`) — 13 bảng nghiệp vụ + bảng kỹ thuật `Sessions`
+- **Cơ sở dữ liệu:** PostgreSQL (Prisma Postgres trên Vercel Marketplace) + Prisma ORM — 13 bảng nghiệp vụ + bảng kỹ thuật `Sessions`
+- **Lưu trữ ảnh tải lên:** Vercel Blob (`@vercel/blob`) trên Production (tự động fallback về `public/images/uploads/` khi chạy local)
 - **Bảo mật:** Băm mật khẩu bằng `bcryptjs`, phiên đăng nhập lưu phía máy chủ qua `HttpOnly` cookie, kiểm tra phân quyền Backend (401/403) và Transaction nguyên tử cho đặt hàng / hủy đơn / duyệt trả hàng.
 
 ## 2. Hướng dẫn cài đặt & khởi chạy
